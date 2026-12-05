@@ -1,17 +1,16 @@
 # Application Screenshots
 
-This directory stores application screenshots and visual assets linked directly from the root `README.md`.
+This directory stores application screenshots linked directly from the root `README.md`.
 
-To populate the screenshots section in `README.md`, save PNG captures of the running application in this folder using the following filenames:
+Current screenshots in this folder:
 
-- `dashboard.png` - Authenticated workspace dashboard shell (`/dashboard`)
-- `transactions.png` - Transactions ledger with filters and refund/FX controls (`/transactions`)
-- `categories.png` - Custom income and expense categories management (`/categories`)
-- `budgets.png` - Monthly budgets and spending progress cards (`/budgets`)
-- `recurring-expenses.png` - Recurring bills and subscription schedules (`/recurring`)
-- `reports.png` - Reports and analytics summary, category breakdown, and 12-month trend chart (`/reports`)
+- `dashboard.jpg` - Authenticated workspace dashboard shell (`/dashboard`)
+- `transactions.jpg` - Transactions ledger with filters and refund/edit/delete controls (`/transactions`)
+- `categories.jpg` - Categories management and create category modal (`/categories`)
+- `recurring-expenses.jpg` - Recurring bills and subscription schedules (`/recurring`)
+- `reports-summary.jpg` - Reports and analytics monthly summary and category breakdown (`/reports`)
+- `reports-monthly-trend.jpg` - 12-month income vs. expense grouped bar chart (`/reports`)
 
-Recommended screenshot guidelines:
+Optional future additions:
 
-- Capture at desktop width (1280px or 1440px) using synthetic demo data only.
-- Do not include real personal financial data, passwords, or `.env` configuration details in any image.
+- `budgets.jpg` - Monthly budgets and spending progress cards (`/budgets`)

@@ -27,25 +27,25 @@ This project is designed for personal budgeting and portfolio demonstration usin
 
 ## Screenshots
 
-Application screenshots are stored in the [`images/`](./images/) folder. Once captured and added to `./images/`, they render directly below (see [`images/README.md`](./images/README.md) for the expected filenames).
+All application screenshots are stored in the [`images/`](./images/) folder and rendered directly below.
 
 ### Dashboard Workspace
-![Dashboard Workspace](./images/dashboard.png)
+![Dashboard Workspace](./images/dashboard.jpg)
 
 ### Transactions Ledger
-![Transactions Ledger](./images/transactions.png)
+![Transactions Ledger](./images/transactions.jpg)
 
 ### Categories Management
-![Categories Management](./images/categories.png)
-
-### Monthly Budgets
-![Monthly Budgets](./images/budgets.png)
+![Categories Management](./images/categories.jpg)
 
 ### Recurring Expenses
-![Recurring Expenses](./images/recurring-expenses.png)
+![Recurring Expenses](./images/recurring-expenses.jpg)
 
-### Reports & Analytics
-![Reports & Analytics](./images/reports.png)
+### Reports & Analytics: Monthly Summary and Category Breakdown
+![Reports Summary and Category Breakdown](./images/reports-summary.jpg)
+
+### Reports & Analytics: Monthly Income vs. Expense Trend
+![Monthly Income vs. Expense Trend](./images/reports-monthly-trend.jpg)
 
 ---
 

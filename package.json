@@ -1,0 +1,22 @@
+{
+  "name": "smart-expense-tracker-web-app",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Full-stack Smart Expense Tracker web application for managing income, expenses, categories, budgets, recurring expenses, and spending reports.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "backend:start": "npm --prefix src/backend start",
+    "backend:dev": "npm --prefix src/backend run dev",
+    "test:backend": "npm --prefix src/backend test",
+    "frontend:dev": "npm --prefix src/frontend run dev",
+    "frontend:build": "npm --prefix src/frontend run build",
+    "frontend:preview": "npm --prefix src/frontend run preview",
+    "prisma:validate": "npm --prefix src/backend run prisma:validate",
+    "prisma:format": "npm --prefix src/backend run prisma:format",
+    "prisma:generate": "npm --prefix src/backend run prisma:generate",
+    "prisma:studio": "npm --prefix src/backend run prisma:studio"
+  }
+}

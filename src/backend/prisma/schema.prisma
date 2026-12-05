@@ -1,0 +1,219 @@
+// =============================================================================
+// Smart Expense Tracker Web App — Prisma Database Schema (PostgreSQL)
+// =============================================================================
+// Design Principles:
+// 1. Database-enforced user data isolation: every financial entity references
+//    User (userId), and all cross-entity references (categoryId,
+//    recurringExpenseId, parentTransactionId) use composite foreign keys
+//    including userId so a user can NEVER reference another user's records.
+// 2. Budget uniqueness: supports both category-specific budgets and a single
+//    overall uncategorized budget (categoryId = NULL) per (userId, month, year)
+//    via @@unique plus a PostgreSQL partial unique index documented in
+//    docs/DATABASE_DESIGN.md for the initial migration.
+// 3. Exact financial precision: all monetary values use PostgreSQL DECIMAL(14,2)
+//    and exchange rates use DECIMAL(18,8) — never IEEE-754 floating point.
+// 4. Multi-currency safety: INR is the default currency; transactions store
+//    originalAmount + originalCurrency, plus convertedAmount + exchangeRate
+//    ONLY when a valid exchange rate is available (never defaulted to 1).
+// 5. Clear Income vs. Expense + Refund/Adjustment semantics via TransactionType
+//    and TransactionKind, backed by PostgreSQL CHECK constraints in the initial
+//    migration (see docs/DATABASE_DESIGN.md).
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// -----------------------------------------------------------------------------
+// Enums
+// -----------------------------------------------------------------------------
+
+enum CurrencyCode {
+  INR
+  USD
+  EUR
+  GBP
+  AED
+  SGD
+  CAD
+  AUD
+  JPY
+}
+
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
+enum TransactionKind {
+  STANDARD   // Regular income or expense (originalAmount > 0)
+  REFUND     // Expense refund (type = EXPENSE, originalAmount < 0, reduces net spend)
+  ADJUSTMENT // Signed correction (originalAmount != 0, positive or negative)
+}
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+}
+
+// -----------------------------------------------------------------------------
+// 1. User
+// -----------------------------------------------------------------------------
+
+model User {
+  id           String       @id @default(uuid()) @db.Uuid
+  name         String       @db.VarChar(120)
+  email        String       @unique @db.VarChar(255)
+  passwordHash String       @map("password_hash") @db.VarChar(255)
+  baseCurrency CurrencyCode @default(INR) @map("base_currency")
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  categories        Category[]
+  transactions      Transaction[]
+  budgets           Budget[]
+  recurringExpenses RecurringExpense[]
+
+  @@map("users")
+}
+
+// -----------------------------------------------------------------------------
+// 2. Category
+// -----------------------------------------------------------------------------
+
+model Category {
+  id        String          @id @default(uuid()) @db.Uuid
+  userId    String          @map("user_id") @db.Uuid
+  name      String          @db.VarChar(80)
+  type      TransactionType
+  color      String?         @db.VarChar(20)
+  icon       String?         @db.VarChar(50)
+  isDefault  Boolean         @default(false) @map("is_default")
+  isArchived Boolean         @default(false) @map("is_archived")
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime        @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions      Transaction[]
+  budgets           Budget[]
+  recurringExpenses RecurringExpense[]
+
+  @@unique([id, userId])
+  @@unique([userId, name, type])
+  @@index([userId, type, isArchived])
+  @@map("categories")
+}
+
+// -----------------------------------------------------------------------------
+// 3. Transaction (Income, Expense, Refunds & Adjustments)
+// -----------------------------------------------------------------------------
+
+model Transaction {
+  id                  String          @id @default(uuid()) @db.Uuid
+  userId              String          @map("user_id") @db.Uuid
+  categoryId          String?         @map("category_id") @db.Uuid
+  recurringExpenseId  String?         @map("recurring_expense_id") @db.Uuid
+  parentTransactionId String?         @map("parent_transaction_id") @db.Uuid
+  type                TransactionType
+  kind                TransactionKind @default(STANDARD)
+
+  // Monetary fields (PostgreSQL DECIMAL — never floating point)
+  originalAmount   Decimal      @map("original_amount") @db.Decimal(14, 2)
+  originalCurrency CurrencyCode @default(INR) @map("original_currency")
+  baseCurrency     CurrencyCode @default(INR) @map("base_currency")
+
+  // Conversion fields remain NULL if originalCurrency != baseCurrency and no valid rate is provided.
+  // Never default exchangeRate to 1.
+  convertedAmount  Decimal?  @map("converted_amount") @db.Decimal(14, 2)
+  exchangeRate     Decimal?  @map("exchange_rate") @db.Decimal(18, 8)
+  exchangeRateDate DateTime? @map("exchange_rate_date") @db.Date
+
+  transactionDate DateTime @map("transaction_date") @db.Date
+  description     String   @db.VarChar(255)
+  notes           String?  @db.Text
+  paymentMethod   String?  @map("payment_method") @db.VarChar(50)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  // Composite FKs include userId to enforce same-user ownership at the database level.
+  // onDelete: NoAction avoids invalid SET NULL on non-nullable userId, protects
+  // financial ledger history, and allows User cascade deletes to settle cleanly.
+  user              User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category          Category?         @relation(fields: [categoryId, userId], references: [id, userId], onDelete: NoAction)
+  recurringExpense  RecurringExpense? @relation(fields: [recurringExpenseId, userId], references: [id, userId], onDelete: NoAction)
+  parentTransaction Transaction?      @relation("TransactionAdjustments", fields: [parentTransactionId, userId], references: [id, userId], onDelete: NoAction)
+  childAdjustments  Transaction[]     @relation("TransactionAdjustments")
+
+  @@unique([id, userId])
+  @@index([userId, transactionDate])
+  @@index([userId, type, transactionDate])
+  @@index([categoryId, userId])
+  @@index([parentTransactionId, userId])
+  @@index([recurringExpenseId, userId])
+  @@map("transactions")
+}
+
+// -----------------------------------------------------------------------------
+// 4. Budget (Monthly Spending Limit: Category-Specific or Overall Uncategorized)
+// -----------------------------------------------------------------------------
+
+model Budget {
+  id                    String       @id @default(uuid()) @db.Uuid
+  userId                String       @map("user_id") @db.Uuid
+  categoryId            String?      @map("category_id") @db.Uuid // NULL = overall monthly budget
+  month                 Int
+  year                  Int
+  limitAmount           Decimal      @map("limit_amount") @db.Decimal(14, 2)
+  currency              CurrencyCode @default(INR)
+  alertThresholdPercent Int          @default(80) @map("alert_threshold_percent")
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category Category? @relation(fields: [categoryId, userId], references: [id, userId], onDelete: NoAction)
+
+  // Enforces uniqueness for categorized budgets (categoryId IS NOT NULL).
+  // Uncategorized overall budgets (categoryId IS NULL) are enforced by a
+  // PostgreSQL partial unique index in the initial migration SQL.
+  @@unique([userId, categoryId, month, year])
+  @@index([userId, year, month])
+  @@index([categoryId, userId])
+  @@map("budgets")
+}
+
+// -----------------------------------------------------------------------------
+// 5. RecurringExpense (Scheduled Repeat Bills & Subscriptions)
+// -----------------------------------------------------------------------------
+
+model RecurringExpense {
+  id          String              @id @default(uuid()) @db.Uuid
+  userId      String              @map("user_id") @db.Uuid
+  categoryId  String?             @map("category_id") @db.Uuid
+  title       String              @db.VarChar(120)
+  description String?             @db.VarChar(255)
+  amount      Decimal             @db.Decimal(14, 2)
+  currency    CurrencyCode        @default(INR)
+  frequency   RecurrenceFrequency
+  startDate   DateTime            @map("start_date") @db.Date
+  endDate     DateTime?           @map("end_date") @db.Date
+  nextDueDate DateTime            @map("next_due_date") @db.Date
+  isActive    Boolean             @default(true) @map("is_active")
+  createdAt   DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category     Category?     @relation(fields: [categoryId, userId], references: [id, userId], onDelete: NoAction)
+  transactions Transaction[]
+
+  @@unique([id, userId])
+  @@index([userId, isActive, nextDueDate])
+  @@index([categoryId, userId])
+  @@map("recurring_expenses")
+}
